@@ -17,8 +17,15 @@ def main() -> None:
     parser.add_argument("--save-dataset", action="store_true", help="Export YOLO + JSONL frames")
     args = parser.parse_args()
 
-    cfg = load_yaml(args.config)
-    name = cfg.get("name", Path(args.config).stem)
+    raw_cfg = load_yaml(args.config)
+    if "frame" in raw_cfg:
+        # Shared frame-annotated scenario (drone_simulation/scenario_io schema)
+        from sim.scenario_adapter import load_world_scenario
+
+        cfg = load_world_scenario(args.config)
+    else:
+        cfg = raw_cfg
+    name = raw_cfg.get("name", Path(args.config).stem)
     out_dir = Path("outputs") / name
 
     video_path = out_dir / "hud_camera.mp4" if args.save_video else None

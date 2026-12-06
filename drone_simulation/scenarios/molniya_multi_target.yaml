@@ -1,0 +1,45 @@
+# Canonical shared scenario: terminal_guidance closed-loop intercept (frame: NED).
+name: "molniya_multi_target"
+description: "Multi-target radar allocation + gated optical lock on 2 simultaneous Molniya UAVs."
+frame: NED
+seed: 303
+
+time:
+  duration_s: 45.0
+  dt_s: 0.016666666666666666
+
+targets:
+  - id: 1
+    initial_position_m: [500.0, -1400.0, -700.0]
+    velocity_mps: [0.0, 48.0, 0.0]                 # 173 km/h
+    wingspan_m: 2.2
+    length_m: 1.5
+  - id: 2
+    initial_position_m: [620.0, -1350.0, -780.0]
+    velocity_mps: [0.0, 52.0, 0.0]                 # 187 km/h
+    wingspan_m: 2.2
+    length_m: 1.5
+
+radar:
+  mode: cartesian
+  update_rate_hz: 4.0
+  max_range_m: 20000.0
+  detection_probability: 0.9
+  sigma_pos_m: 12.0
+  sigma_alt_m: 10.0
+  sigma_vel_m_s: 2.0
+
+interceptor:            # terminal_guidance-style
+  pos_ned: [0.0, 0.0, 0.0]
+  vel_ned: [0.0, 0.0, 0.0]
+  q_ned_from_copter: [1.0, 0.0, 0.0, 0.0]
+  thrust_norm: 0.0
+  cruise_speed_m_s: 105.0              # ~378 km/h
+
+hit_radius_m: 1.2
+handover_range_m: 1000.0
+start_phase: "STANDBY_RADAR"
+
+vision_env:
+  enable_clouds: true
+  noise_std: 2.0

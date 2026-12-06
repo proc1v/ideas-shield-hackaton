@@ -1,0 +1,32 @@
+# Canonical shared scenario: drone_simulation DEFAULT_CONFIG, written out.
+name: "default_tracking"
+description: "Long-range straight & climbing transit; the classic CV-tracking benchmark."
+frame: ENU
+seed: 42
+
+time:
+  duration_s: 120.0
+  dt_s: 0.1
+
+target:
+  initial_position_m: [3000.0, 3900.0, 600.0]   # ~4957 m slant from the radar
+  velocity_mps: [-25.0, -15.0, 1.5]             # ~105 km/h, climbing 1.5 m/s
+  turn_rate_deg_s: 0.0
+
+radar:
+  position_m: [0.0, 0.0, 0.0]
+  update_rate_hz: 2.0
+  max_range_m: 10000.0
+  detection_probability: 0.9
+  noise: {range_m: 5.0, azimuth_deg: 0.3, elevation_deg: 0.3, radial_velocity_mps: 0.5}
+  bias: {range_m: 0.0, azimuth_deg: 0.0, elevation_deg: 0.0, radial_velocity_mps: 0.0}
+
+kalman:
+  mode: ekf
+  process_noise_psd: 0.05
+  initial_velocity_std_mps: 50.0
+
+interceptor:            # drone_simulation-style (PN point-mass, guidance_source: truth)
+  speed_mps: 150.0
+  nav_constant: 4.0
+  capture_radius_m: 25.0

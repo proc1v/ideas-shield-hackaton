@@ -1,0 +1,41 @@
+# Canonical shared scenario: terminal_guidance closed-loop intercept (frame: NED).
+name: "molniya_terminal_only"
+description: "Mid-air optical handover & terminal PN benchmark against 180 km/h Molniya at 850 m alt."
+frame: NED
+seed: 42
+
+time:
+  duration_s: 15.0
+  dt_s: 0.016666666666666666
+
+targets:
+  - id: 1
+    initial_position_m: [760.0, -220.0, -850.0]    # ~791 m range, inside 45.8 deg HFOV
+    velocity_mps: [10.0, 42.0, 0.0]                # ~155 km/h crossing East-Northeast
+    wingspan_m: 2.2
+    length_m: 1.5
+
+radar:
+  mode: cartesian
+  update_rate_hz: 4.0
+  max_range_m: 20000.0
+  detection_probability: 0.9
+  sigma_pos_m: 10.0
+  sigma_alt_m: 8.0
+  sigma_vel_m_s: 1.8
+
+interceptor:            # terminal_guidance-style
+  pos_ned: [0.0, 0.0, -850.0]
+  vel_ned: [118.0, -18.0, 0.0]
+  nose_dir_ned: [0.985, -0.174, 0.0]   # ~10 deg West handover cone
+  thrust_norm: 0.52
+  cruise_speed_m_s: 120.0              # ~432 km/h
+
+hit_radius_m: 1.2
+handover_range_m: 1000.0
+start_phase: "OPTICAL_HANDOVER"
+assigned_track_id: 1
+
+vision_env:
+  enable_clouds: true
+  noise_std: 2.0
