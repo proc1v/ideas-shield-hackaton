@@ -11,6 +11,7 @@ Usage (from any directory)::
     python drone_simulation/main.py --no-show --examples            # one scene per target trajectory example
     python drone_simulation/main.py --no-show --salvo               # two-target salvo scene
     python drone_simulation/main.py --no-show --multi               # Phase B multi-tracker on crossing transits
+    python drone_simulation/main.py --no-show --closed-loop         # Phase C closed-loop salvo
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ if str(PROJECT_DIR) not in sys.path:
 from config import (
     CHASE_CONFIG,
     CHASE_START_SITES,
+    CLOSED_LOOP_SALVO_CONFIG,
     CROSSING_DURATION_S,
     CROSSING_TRANSITS,
     DEFAULT_CONFIG,
@@ -229,6 +231,25 @@ def save_multi_track_scene(base: SimulationConfig, output_dir: Path, dpi: int) -
     return [path]
 
 
+def save_closed_loop_scene(base: SimulationConfig, output_dir: Path, dpi: int) -> list[Path]:
+    """Render the Phase C closed-loop salvo scene (``--closed-loop``)."""
+    from simulation.salvo import run_closed_loop_salvo
+    from visualization.plot_salvo import plot_salvo_3d
+
+    res = run_closed_loop_salvo(CLOSED_LOOP_SALVO_CONFIG, base)
+    outcome = " | ".join(
+        (f"target {res.assignment[i]} killed at t = {res.kill_times[res.assignment[i]]:.1f} s"
+         if res.kill_times[res.assignment[i]] is not None else f"target {res.assignment[i]} survived")
+        for i in range(len(res.engagements))
+    )
+    title = (f"Closed-loop salvo (Phase C): assignment {res.assignment}, {res.iterations} iterations | {outcome}")
+    fig = plot_salvo_3d(res, base, title=title)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    path = output_dir / "scene_3d.png"
+    fig.savefig(path, dpi=dpi)
+    return [path]
+
+
 def summarize(result: SimulationResult) -> str:
     """Human-readable run summary."""
     a, err = result.radar_arrays, result.errors
@@ -324,6 +345,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="render the two-target salvo scene (SALVO_CONFIG) instead of the full pipeline")
     parser.add_argument("--multi", action="store_true",
                         help="run the Phase B multi-tracker on crossing transits (CROSSING_TRANSITS) instead of the full pipeline")
+    parser.add_argument("--closed-loop", action="store_true",
+                        help="run the Phase C closed-loop salvo (CLOSED_LOOP_SALVO_CONFIG) instead of the full pipeline")
     parser.add_argument("--sweep", action="store_true",
                         help="also save pursuit_sweep.png comparing heading offsets")
     args = parser.parse_args(argv)
@@ -376,6 +399,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.multi:
         for p in save_multi_track_scene(cfg, out, cfg.visualization.dpi):
+            print(f"saved {p}")
+        return 0
+
+    if args.closed_loop:
+        for p in save_closed_loop_scene(cfg, out, cfg.visualization.dpi):
             print(f"saved {p}")
         return 0
 

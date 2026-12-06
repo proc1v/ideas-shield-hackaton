@@ -23,7 +23,7 @@ Use :func:`dataclasses.replace` to override single fields.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 Vector3 = tuple[float, float, float]
@@ -299,7 +299,7 @@ SALVO_CONFIG = SalvoConfig(
         TargetConfig(
             initial_position_m=(2000.0, 5500.0, 600.0),
             velocity_mps=(-36.0, -21.0, 1.2),
-            turn_segments=((40.0, 0.0), (25.0, 2.0), (535.0, 0.0)),
+            turn_segments=((40.0, 0.0), (20.0, 1.5), (540.0, 0.0)),
         ),
     ),
     interceptors=(
@@ -360,3 +360,41 @@ CROSSING_TRANSITS: tuple[TargetConfig, ...] = (
     TargetConfig(initial_position_m=(-2191.0, 3492.0, 500.0), velocity_mps=(30.0, -25.0, 0.0)),
 )
 CROSSING_DURATION_S: float = 240.0
+
+
+@dataclass(frozen=True)
+class ClosedLoopSalvoConfig:
+    """Phase C closed-loop salvo: assignment, track guidance, kills end tracks.
+
+    Attributes:
+        targets: Target configurations, paired by index with interceptors.
+        interceptors: Interceptor configurations ``(N,)``.
+        guidance_source: ``"track"`` (default) guides each interceptor with
+            its target's radar + Kalman track; ``"truth"`` uses the exact
+            ground truth. The engagement is always scored against truth.
+        decision_time_s: Time at which the assignment is computed from the
+            tracks (before any kill can occur).
+        max_iterations: Cap on the kill-time fixed-point iterations.
+    """
+
+    targets: tuple[TargetConfig, ...]
+    interceptors: tuple[InterceptorConfig, ...]
+    guidance_source: Literal["truth", "track"] = "track"
+    decision_time_s: float = 2.5
+    max_iterations: int = 5
+
+    def __post_init__(self) -> None:
+        if len(self.targets) != len(self.interceptors):
+            raise ValueError("targets and interceptors must be paired by index (same length)")
+        if len(self.targets) == 0:
+            raise ValueError("a salvo needs at least one target")
+        if self.guidance_source not in ("truth", "track"):
+            raise ValueError(f"unknown guidance_source {self.guidance_source!r}")
+
+
+CLOSED_LOOP_SALVO_CONFIG = ClosedLoopSalvoConfig(
+    targets=SALVO_CONFIG.targets,
+    interceptors=tuple(
+        replace(ic, guidance_source="track") for ic in SALVO_CONFIG.interceptors
+    ),
+)
