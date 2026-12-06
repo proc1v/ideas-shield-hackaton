@@ -1,0 +1,33 @@
+# SkyFall P1-SUN 3kg Tailsitter parameters synced with sim/gazebo/p1sun_ap/make_p1sun_ardupilot.py
+name: "P1-SUN-3kg"
+mass_kg: 3.0
+inertia_fw_diag: [0.034173, 0.073584, 0.074232]   # Forward-flight FRD from 3D mesh
+inertia_copter_diag: [0.074232, 0.073584, 0.034173]
+
+# Propulsion & aerodynamics (from battery telemetry 33.3V x 105A -> 310 km/h)
+max_thrust_n: 132.0          # 4 x 33 N static (synced with SITL backend)
+v_zero_thrust_m_s: 195.0    # Prop thrust rolloff with axial airspeed
+cd0_s: 0.0050               # CD0=0.0625 * S=0.08 -> ~22 N drag at 86 m/s
+cn_alpha_s: 0.275           # CLa=3.43857 * S=0.08
+k_induced: 0.14
+alpha_max_rad: 0.30
+s_ref_m2: 0.08
+
+# Actuators & ArduPlane QuadPlane Tailsitter rate limits
+max_rate_rad_s: 5.5
+tau_rate_s: 0.035
+tau_thrust_s: 0.035
+
+# Sensor realism
+gyro_noise_std_rad_s: 0.003
+accel_noise_std_m_s2: 0.08
+attitude_noise_std_rad: 0.002
+
+# Guidance defaults (FOV-constrained PN for 310-380 km/h vs 200 km/h Molniya)
+pn_nav_gain: 4.0
+max_lat_accel_g: 8.5
+cruise_speed_m_s: 105.0
+max_off_boresight_deg: 16.5
+fov_bias_gain: 0.45
+kp_att: 4.5
+kp_roll: 3.0

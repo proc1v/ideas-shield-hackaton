@@ -1,0 +1,32 @@
+name: "molniya_fast_500"
+description: "High-speed ~475 km/h Eolka dash intercepting 200 km/h Molniya at 850 m alt"
+seed: 202
+max_time_s: 45.0
+hit_radius_m: 1.2
+start_phase: "STANDBY_RADAR"
+handover_range_m: 1000.0
+
+interceptor:
+  pos_ned: [0.0, 0.0, 0.0]
+  vel_ned: [0.0, 0.0, 0.0]
+  q_ned_from_copter: [1.0, 0.0, 0.0, 0.0]
+  thrust_norm: 0.0
+  cruise_speed_m_s: 132.0              # ~475 km/h
+
+targets:
+  - id: 1
+    pos_ned: [450.0, -2200.0, -850.0]
+    vel_ned: [0.0, 55.56, 0.0]         # 200 km/h max Molniya speed
+    wingspan_m: 2.2
+    length_m: 1.5
+
+radar:
+  max_range_m: 20000.0
+  update_hz: 4.0
+  sigma_pos_m: 12.0
+  sigma_alt_m: 10.0
+  sigma_vel_m_s: 2.0
+
+vision_env:
+  enable_clouds: true
+  noise_std: 2.0
