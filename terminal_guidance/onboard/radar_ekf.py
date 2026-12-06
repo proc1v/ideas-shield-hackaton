@@ -1,8 +1,10 @@
 """ENU spherical radar + 6-state EKF/Converted KF + ENU<->NED bridge.
 
-Ported from proc1v/ideas-shield-hackaton (drone_simulation/) to integrate the
-teammate's tactical spherical radar & Kalman filter tracker with our NED 6-DoF
-and ArduPlane tailsitter simulation pipeline.
+Reimplementation of the drone_simulation/ tactical spherical radar &
+Kalman-filter tracker with a live ``poll()`` API and an NED boundary for
+the 6-DoF tailsitter pipeline. Fidelity to the original is pinned by the
+cross-stack conformance tests at the repository root (same measurement
+stream => identical state estimates).
 """
 
 from __future__ import annotations
@@ -153,7 +155,11 @@ def radar_measurement_jacobian(
 
 @dataclass(frozen=True)
 class SphericalRadarConfig:
-    """Parameters matching proc1v/ideas-shield-hackaton radar & EKF tracker."""
+    """Spherical radar & EKF parameters.
+
+    Defaults are aligned with ``drone_simulation/config.py`` (RadarConfig
+    and KalmanConfig); scenario YAMLs may override per scenario.
+    """
 
     radar_pos_ned: tuple[float, float, float] = (0.0, 0.0, 0.0)
     max_range_m: float = 10_000.0
@@ -168,7 +174,7 @@ class SphericalRadarConfig:
     bias_el_deg: float = 0.0
     bias_rdot_mps: float = 0.0
     ekf_mode: Literal["ekf", "converted"] = "ekf"
-    process_noise_psd: float = 1.0
+    process_noise_psd: float = 0.05
     initial_velocity_std_mps: float = 50.0
     min_updates_to_emit: int = 2
 
@@ -194,6 +200,7 @@ class SphericalKalmanFilter:
         self.updates = 0
 
     def _spherical_pos_cov(self, r_m: float, az_deg: float, el_deg: float) -> np.ndarray:
+        """ENU position covariance from spherical noise (matches drone_simulation)."""
         J = spherical_to_enu_jacobian(r_m, float(np.radians(az_deg)), float(np.radians(el_deg)))
         sigma_sph = np.diag(
             [
@@ -202,7 +209,7 @@ class SphericalKalmanFilter:
                 float(np.radians(self.cfg.sigma_el_deg)) ** 2,
             ]
         )
-        return J @ sigma_sph @ J.T + 1e-6 * np.eye(3, dtype=np.float64)
+        return J @ sigma_sph @ J.T
 
     def initialize(self, meas: SphericalMeasurement) -> None:
         pos_enu = radar_to_cartesian(
@@ -211,7 +218,9 @@ class SphericalKalmanFilter:
         self.x = np.zeros(6, dtype=np.float64)
         self.x[:3] = pos_enu
         self.P = np.zeros((6, 6), dtype=np.float64)
-        self.P[:3, :3] = self._spherical_pos_cov(meas.r_m, meas.az_deg, meas.el_deg)
+        self.P[:3, :3] = self._spherical_pos_cov(meas.r_m, meas.az_deg, meas.el_deg) + (
+            1e-6 * np.eye(3, dtype=np.float64)
+        )
         self.P[3:, 3:] = (self.cfg.initial_velocity_std_mps ** 2) * np.eye(3, dtype=np.float64)
         self.initialized = True
         self.updates = 1
@@ -414,7 +423,7 @@ def build_spherical_radar_from_cfg(
         bias_el_deg=float(rc.get("bias_el_deg", 0.0)),
         bias_rdot_mps=float(rc.get("bias_rdot_mps", 0.0)),
         ekf_mode="converted" if ekf_mode == "converted" else "ekf",
-        process_noise_psd=float(rc.get("process_noise_psd", 1.0)),
+        process_noise_psd=float(rc.get("process_noise_psd", 0.05)),
         initial_velocity_std_mps=float(rc.get("initial_velocity_std_mps", 50.0)),
         min_updates_to_emit=int(rc.get("min_updates_to_emit", 2)),
     )

@@ -33,7 +33,7 @@ onboard/guidance/pn_guidance.py (TailsitterController)
 
 | Module | Role |
 |---|---|
-| `onboard/radar_ekf.py` | Faithful ENU<->NED bridge, spherical `(r, az, el, r_dot)` radar noise/dropout model, 6-state EKF & Converted KF (`SphericalKalmanFilter`, `SphericalRadarEKFSimulator`, `build_spherical_radar_from_cfg`). |
+| `onboard/radar_ekf.py` | ENU<->NED bridge, spherical `(r, az, el, r_dot)` radar noise/dropout model, 6-state EKF & Converted KF (`SphericalKalmanFilter`, `SphericalRadarEKFSimulator`, `build_spherical_radar_from_cfg`). Conformance with `drone_simulation`'s tracker is pinned by the repo-root tests. |
 | `onboard/mission_fsm.py` | Full autonomy state machine (`STANDBY_RADAR` -> `VERTICAL_LAUNCH` -> `TRANSITION_MIDCOURSE` -> `OPTICAL_HANDOVER <= 1000 m` -> `TERMINAL_OPTICAL_PN`), complementary velocity-direction observer `_v_hat_obs` eliminating GPS EKF lag, PIP launch trigger (`onboard/pip_solver.py`). |
 | `onboard/guidance/pn_guidance.py` | 3D True PN (` compute_pn_accel`) + `TailsitterController` handling both `arducopter_90deg` and real `arduplane_tailsitter` (`Q_TAILSIT_ENABLE=2`), AoA-aware FoV bias clamp, and 90° tailsitter frame swap (`onboard/frames.py`). |
 | `onboard/vision/` | Pluggable `BaseTargetDetector` (`ContrastSmallTargetDetector`), `BaseTargetTracker` (`OpticalTracker`), and dynamic loader `load_plugin("pkg.mod:ClassName")` (`custom_template.py`). |
@@ -41,6 +41,36 @@ onboard/guidance/pn_guidance.py (TailsitterController)
 | `eval/live_drone_view.py` | Interactive OpenCV drone nose-camera viewer (`--backend fast|arduplane`, `--radar-mode spherical_ekf|cartesian`, `--detector`, `--tracker`, `--handover-range 1000.0`). |
 | `eval/run_arduplane_sitl.py` | Real `ArduPlane` SITL Docker runner (`500 Hz` JSON physics `sim/p1sun_json_sitl.py` + `onboard/mavlink_bridge.py`). |
 | `eval/generate_showcase_videos.py` | Generates 5 `1280×720` 60 FPS cockpit videos with `3.5×` target zoom PiP, top-down tactical map, and echelon altitude profile. |
+
+---
+
+## Shared Scenarios (cross-stack)
+
+The canonical scenario files live in [`../drone_simulation/scenarios/`](../drone_simulation/scenarios/) —
+one schema, explicit `frame: ENU|NED`, used by both stacks so they fly the
+**same trajectories**. Load them here via the adapter:
+
+```bash
+PYTHONPATH=. python -m eval.run_scenario \
+  --config ../drone_simulation/scenarios/molniya_ekf_maneuver.yaml
+```
+
+`sim/scenario_adapter.py` converts the canonical document into the world
+config (frame swap + radar key translation; stack-only keys such as
+`interceptor`, `vision_env`, `hit_radius_m` pass through). From Python:
+
+```python
+from sim.scenario_adapter import load_world_scenario
+from sim.world import run_simulation
+
+cfg = load_world_scenario("../drone_simulation/scenarios/molniya_ekf_maneuver.yaml")
+result = run_simulation(scenario_cfg=cfg)
+```
+
+The inline YAMLs in `configs/scenarios/` remain supported as-is. The
+repo-root conformance tests (`pytest tests/ -v` from the repository root)
+pin ground-truth trajectories and EKF estimates to be identical to
+`drone_simulation` for every shared scenario.
 
 ---
 
