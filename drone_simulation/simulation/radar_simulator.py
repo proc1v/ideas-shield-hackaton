@@ -16,11 +16,13 @@ always reproduces the same detections.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 
 from config import RadarConfig
 from geometry.coordinates import cartesian_to_radar, wrap_angle_deg
-from models.radar_measurement import RadarMeasurement, RadarObservation
+from models.radar_measurement import MergedScan, RadarMeasurement, RadarObservation
 from models.state import Trajectory
 
 
@@ -87,3 +89,40 @@ class RadarSimulator:
             meas = RadarMeasurement(float(t), *map(float, noisy[i])) if detected[i] else None
             observations.append(RadarObservation(truth=true_m, measured=meas, in_range=bool(in_range[i])))
         return observations
+
+    def simulate_multi(self, truths: Sequence[Trajectory]) -> list[MergedScan]:
+        """Scan all targets and merge detections into one unlabelled stream.
+
+        Each scan time produces 0..N detections — one per detected target.
+        Determinism: target 0 draws its noise and detection draws for all
+        scans first, then target 1, and so on.
+
+        Args:
+            truths: Ground-truth trajectories sharing the same time span.
+
+        Returns:
+            One :class:`MergedScan` per scan time.
+        """
+        if not truths:
+            raise ValueError("at least one target trajectory is required")
+        times = self.scan_times(truths[0])
+        n = len(times)
+        per_scan: list[list[RadarMeasurement]] = [[] for _ in range(n)]
+        per_scan_labels: list[list[int]] = [[] for _ in range(n)]
+        for i, truth in enumerate(truths):
+            ideal = self.ideal_measurements(times, truth)
+            noise = self.rng.standard_normal((n, 4)) * self._sigma
+            detect_draw = self.rng.random(n)
+            noisy = ideal + self._bias + noise
+            noisy[:, 0] = np.maximum(noisy[:, 0], 0.0)
+            noisy[:, 1] = wrap_angle_deg(noisy[:, 1])
+            noisy[:, 2] = np.clip(noisy[:, 2], -90.0, 90.0)
+            in_range = ideal[:, 0] <= self.config.max_range_m
+            detected = in_range & (detect_draw < self.config.detection_probability)
+            for k in np.flatnonzero(detected):
+                per_scan[k].append(RadarMeasurement(float(times[k]), *map(float, noisy[k])))
+                per_scan_labels[k].append(i)
+        return [
+            MergedScan(float(times[k]), tuple(per_scan[k]), tuple(per_scan_labels[k]))
+            for k in range(n)
+        ]

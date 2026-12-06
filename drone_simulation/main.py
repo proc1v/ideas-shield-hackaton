@@ -10,6 +10,7 @@ Usage (from any directory)::
     python drone_simulation/main.py --no-show --sites               # one scene per chase launch site
     python drone_simulation/main.py --no-show --examples            # one scene per target trajectory example
     python drone_simulation/main.py --no-show --salvo               # two-target salvo scene
+    python drone_simulation/main.py --no-show --multi               # Phase B multi-tracker on crossing transits
 """
 
 from __future__ import annotations
@@ -29,6 +30,8 @@ if str(PROJECT_DIR) not in sys.path:
 from config import (
     CHASE_CONFIG,
     CHASE_START_SITES,
+    CROSSING_DURATION_S,
+    CROSSING_TRANSITS,
     DEFAULT_CONFIG,
     SALVO_CONFIG,
     SimulationConfig,
@@ -200,6 +203,32 @@ def save_salvo_scene(base: SimulationConfig, output_dir: Path, dpi: int) -> list
     return [path]
 
 
+def save_multi_track_scene(base: SimulationConfig, output_dir: Path, dpi: int) -> list[Path]:
+    """Render the Phase B multi-tracker top-down scene (``--multi``)."""
+    from estimation.multi_tracker import MultiTracker, majority_labels, rmse_by_label, swap_count
+    from visualization.plot_multi import plot_multi_topdown
+
+    truths = [simulate_target(t, base.time) for t in CROSSING_TRANSITS]
+    rng = np.random.default_rng(base.seed)
+    scans = RadarSimulator(base.radar, rng).simulate_multi(truths)
+    tracker = MultiTracker(base.kalman, base.radar.position_m, base.radar.noise)
+    result = tracker.run(scans)
+    rmse = rmse_by_label(result, truths)
+    swaps = swap_count(result)
+    labels = majority_labels(result)
+    print(f"scans: {result.n_scans}  tracks: {len(result.tracks)}  deleted: {len(result.deleted_track_ids)}  swaps: {swaps}")
+    for ti, label in enumerate(labels):
+        rmse_txt = f"{rmse[label]:.1f} m" if label is not None and label in rmse else "n/a"
+        print(f"track {result.track_ids[ti]} -> target {label} (RMSE {rmse_txt})")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    title = (f"Phase B multi-tracker: crossing transits | tracks {len(result.tracks)}, swaps {swaps} | "
+             f"RMSE per target: {', '.join(f'{v:.1f} m' for v in rmse.values())}")
+    fig = plot_multi_topdown(result, truths, scans, base, title=title)
+    path = output_dir / "trajectory_topdown.png"
+    fig.savefig(path, dpi=dpi)
+    return [path]
+
+
 def summarize(result: SimulationResult) -> str:
     """Human-readable run summary."""
     a, err = result.radar_arrays, result.errors
@@ -293,6 +322,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="render one 3D scene per example target trajectory (TARGET_TURN_EXAMPLES) instead of the full pipeline")
     parser.add_argument("--salvo", action="store_true",
                         help="render the two-target salvo scene (SALVO_CONFIG) instead of the full pipeline")
+    parser.add_argument("--multi", action="store_true",
+                        help="run the Phase B multi-tracker on crossing transits (CROSSING_TRANSITS) instead of the full pipeline")
     parser.add_argument("--sweep", action="store_true",
                         help="also save pursuit_sweep.png comparing heading offsets")
     args = parser.parse_args(argv)
@@ -340,6 +371,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.salvo:
         for p in save_salvo_scene(cfg, out, cfg.visualization.dpi):
+            print(f"saved {p}")
+        return 0
+
+    if args.multi:
+        for p in save_multi_track_scene(cfg, out, cfg.visualization.dpi):
             print(f"saved {p}")
         return 0
 

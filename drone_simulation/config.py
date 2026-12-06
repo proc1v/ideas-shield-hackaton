@@ -351,3 +351,12 @@ TARGET_TURN_EXAMPLES: dict[str, float] = {
     "turn_6": 6.0,
     "turn_9": 9.0,
 }
+
+# Phase B crossing-target scenario (--multi): two transits at constant
+# altitude that pass through the same point at the same time (~t = 124 s)
+# - the canonical track-swap stress test for the multi-tracker.
+CROSSING_TRANSITS: tuple[TargetConfig, ...] = (
+    TargetConfig(initial_position_m=(6000.0, 3000.0, 500.0), velocity_mps=(-36.0, -21.0, 0.0)),
+    TargetConfig(initial_position_m=(-2191.0, 3492.0, 500.0), velocity_mps=(30.0, -25.0, 0.0)),
+)
+CROSSING_DURATION_S: float = 240.0

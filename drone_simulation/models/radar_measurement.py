@@ -60,6 +60,29 @@ class RadarObservation:
         return self.measured is not None
 
 
+@dataclass(frozen=True)
+class MergedScan:
+    """One merged radar scan over all targets (multi-target mode).
+
+    The detections are what any tracker sees — **unlabelled**. The truth
+    labels exist for evaluation only (association quality, per-target
+    RMSE) and must never reach the tracking logic.
+
+    Attributes:
+        time: Scan time [s].
+        detections: Measurement of every detected target in this scan.
+        truth_labels: Target index of each detection (evaluation only).
+    """
+
+    time: float
+    detections: tuple[RadarMeasurement, ...]
+    truth_labels: tuple[int | None, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.truth_labels) != len(self.detections):
+            raise ValueError("truth_labels must match detections")
+
+
 def observations_to_arrays(observations: list[RadarObservation]) -> dict[str, FloatArray]:
     """Stack a list of observations into column arrays for analysis/plotting.
 

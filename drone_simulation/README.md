@@ -27,6 +27,7 @@ python drone_simulation/main.py --no-show --chase --sweep       # tail-chase sce
 python drone_simulation/main.py --no-show --sites               # one scene per chase launch site
 python drone_simulation/main.py --no-show --examples            # one scene per target trajectory example
 python drone_simulation/main.py --no-show --salvo               # two-target salvo scene
+python drone_simulation/main.py --no-show --multi               # Phase B multi-tracker on crossing transits
 ```
 
 A **two-target salvo** (Phase A of the multi-target roadmap) ships as
@@ -35,7 +36,18 @@ transits with dog-legs, each engaged by its own interceptor from a ground
 site astern of its route, with staggered launches — all guided by the
 radar + Kalman track (realistic mode). Each target runs its own radar +
 KF chain; data association is bypassed by truth labels (the Phase A
-simplification — a merged detection stream with association is Phase B).
+simplification).
+
+**Phase B** removes that simplification: `RadarSimulator.simulate_multi`
+merges all targets' detections into one unlabelled stream, and
+`estimation/multi_tracker.py::MultiTracker` maintains any number of tracks
+over it — gated Mahalanobis association with global-nearest-neighbour
+pairing, new-track creation from unassigned detections, and deletion after
+`max_missed_scans` consecutive unmatched scans. Truth labels ride along
+for evaluation only (per-target RMSE, swap counts). Run it on the
+crossing-transits scenario (`CROSSING_TRANSITS`, CLI: `--multi`): two
+150 km/h transits through the same point at the same time (~t = 124 s) —
+2 tracks held, **0 swaps**, per-target RMSE ~8–12 m.
 
 Figures are written to `drone_simulation/output/` by default:
 
@@ -60,7 +72,7 @@ result = run(DEFAULT_CONFIG)          # truth, observations, track, errors, inte
 
 ```bash
 cd drone_simulation
-python -m pytest            # 125 tests, under 5 s
+python -m pytest            # 129 tests, under 5 s
 ```
 
 | Test file | Covers |
