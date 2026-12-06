@@ -125,20 +125,61 @@ class TargetSimulator:
             )
 
     @staticmethod
-    def _active_turn_rate_deg_s(t: TargetState) -> float:
+    def _active_turn_rate_deg_s(t: TargetState, dt_s: float) -> float:
+        """Rate for the step starting at ``t.time_s``.
+
+        Segment boundaries are quantized to step indices exactly like
+        ``drone_simulation.simulation.target_motion.simulate_turn_schedule``
+        (``k0 = round(elapsed/dt)``), so both steppers agree even when
+        segment durations are not integer multiples of the timestep.
+        """
         if t.turn_segments:
-            elapsed = t.time_s
-            acc = 0.0
+            step_index = int(round(t.time_s / dt_s))
+            elapsed = 0.0
             for dur_s, rate_deg_s in t.turn_segments:
-                acc += float(dur_s)
-                if elapsed + 1e-9 < acc:
+                k0 = int(round(elapsed / dt_s))
+                k1 = int(round((elapsed + float(dur_s)) / dt_s))
+                if k0 <= step_index < k1:
                     return float(rate_deg_s)
+                elapsed += float(dur_s)
             return 0.0
         return float(t.turn_rate_deg_s)
 
+    @staticmethod
+    def _weave_velocity(t: TargetState, time_s: float) -> np.ndarray:
+        """Base velocity plus the sinusoidal weave (terminal_guidance extension)."""
+        v_base = t.base_vel_ned
+        horiz = np.array([-v_base[1], v_base[0], 0.0], dtype=np.float64)
+        hn = float(np.linalg.norm(horiz))
+        if hn > 1e-3:
+            horiz /= hn
+        return v_base + horiz * (
+            t.weave_amp_m_s * np.sin(2.0 * np.pi * t.weave_freq_hz * time_s)
+        )
+
     def step(self, dt: float) -> None:
+        """Advance all targets by ``dt``.
+
+        Matches ``drone_simulation.simulation.target_motion`` semantics:
+        position advances with the *pre-turn* velocity, and the velocity
+        rotation for the next step is applied afterwards (see
+        ``simulate_coordinated_turn`` / ``simulate_turn_schedule``).
+        The weave is a terminal_guidance-only extension evaluated on top
+        of the turn schedule; it has no drone_simulation counterpart and
+        is excluded from the cross-stack conformance tests.
+        """
+        if dt <= 0.0:
+            return
         for t in self.targets.values():
-            omega_deg_s = self._active_turn_rate_deg_s(t)
+            weave_on = t.weave_amp_m_s > 0.0 and t.weave_freq_hz > 0.0
+
+            # 1. Advance position with the PRE-turn velocity (weave evaluated
+            #    at the current time, before the clock advances).
+            v_step = self._weave_velocity(t, t.time_s) if weave_on else t.base_vel_ned
+            t.pos_ned = t.pos_ned + v_step * dt
+
+            # 2. Rotate the base velocity about Down for the next step.
+            omega_deg_s = self._active_turn_rate_deg_s(t, dt)
             if abs(omega_deg_s) > 1e-9:
                 d = float(np.deg2rad(omega_deg_s) * dt)
                 c, s = float(np.cos(d)), float(np.sin(d))
@@ -151,20 +192,12 @@ class TargetSimulator:
                     [c * vn + s * ve, -s * vn + c * ve, vd],
                     dtype=np.float64,
                 )
-                if not (t.weave_amp_m_s > 0.0 and t.weave_freq_hz > 0.0):
-                    t.vel_ned = t.base_vel_ned.copy()
 
+            # 3. Advance the clock and refresh the reported velocity.
             t.time_s += dt
-            if t.weave_amp_m_s > 0.0 and t.weave_freq_hz > 0.0:
-                v_base = t.base_vel_ned
-                horiz = np.array([-v_base[1], v_base[0], 0.0], dtype=np.float64)
-                hn = float(np.linalg.norm(horiz))
-                if hn > 1e-3:
-                    horiz /= hn
-                t.vel_ned = v_base + horiz * (
-                    t.weave_amp_m_s * np.sin(2.0 * np.pi * t.weave_freq_hz * t.time_s)
-                )
-            t.pos_ned = t.pos_ned + t.vel_ned * dt
+            t.vel_ned = (
+                self._weave_velocity(t, t.time_s) if weave_on else t.base_vel_ned.copy()
+            )
 
     def get_target(self, target_id: int) -> TargetState:
         return self.targets[target_id]
