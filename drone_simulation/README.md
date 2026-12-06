@@ -26,7 +26,16 @@ python drone_simulation/main.py --no-show --offset 35 --sweep   # curved pursuit
 python drone_simulation/main.py --no-show --chase --sweep       # tail-chase scenario
 python drone_simulation/main.py --no-show --sites               # one scene per chase launch site
 python drone_simulation/main.py --no-show --examples            # one scene per target trajectory example
+python drone_simulation/main.py --no-show --salvo               # two-target salvo scene
 ```
+
+A **two-target salvo** (Phase A of the multi-target roadmap) ships as
+`SALVO_CONFIG` (CLI: `--salvo`): two targets on parallel 150 km/h A-to-B
+transits with dog-legs, each engaged by its own interceptor from a ground
+site astern of its route, with staggered launches — all guided by the
+radar + Kalman track (realistic mode). Each target runs its own radar +
+KF chain; data association is bypassed by truth labels (the Phase A
+simplification — a merged detection stream with association is Phase B).
 
 Figures are written to `drone_simulation/output/` by default:
 
@@ -51,7 +60,7 @@ result = run(DEFAULT_CONFIG)          # truth, observations, track, errors, inte
 
 ```bash
 cd drone_simulation
-python -m pytest            # 119 tests, under 3 s
+python -m pytest            # 125 tests, under 5 s
 ```
 
 | Test file | Covers |

@@ -9,6 +9,7 @@ Usage (from any directory)::
     python drone_simulation/main.py --no-show --chase --sweep       # tail-chase scenario
     python drone_simulation/main.py --no-show --sites               # one scene per chase launch site
     python drone_simulation/main.py --no-show --examples            # one scene per target trajectory example
+    python drone_simulation/main.py --no-show --salvo               # two-target salvo scene
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from config import (
     CHASE_CONFIG,
     CHASE_START_SITES,
     DEFAULT_CONFIG,
+    SALVO_CONFIG,
     SimulationConfig,
     TARGET_TURN_EXAMPLES,
 )  # noqa: E402
@@ -177,6 +179,27 @@ def save_target_examples(config: SimulationConfig, output_dir: Path, dpi: int) -
     return paths
 
 
+def save_salvo_scene(base: SimulationConfig, output_dir: Path, dpi: int) -> list[Path]:
+    """Render the multi-target salvo scene (``--salvo``)."""
+    from simulation.salvo import run_salvo
+    from visualization.plot_salvo import plot_salvo_3d
+
+    result = run_salvo(SALVO_CONFIG, base)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for i, eng in enumerate(result.engagements):
+        e = eng.interceptor
+        outcome = (
+            f"hit t = {e.intercept_time:.1f} s, miss {e.miss_distance_m:.2f} m"
+            if e.intercept
+            else f"no intercept (miss {e.miss_distance_m:.0f} m)"
+        )
+        print(f"pair {i + 1}: target {i + 1} vs interceptor {i + 1} -> {outcome}, peak |a| {e.peak_lateral_accel_mps2:.1f} m/s^2")
+    fig = plot_salvo_3d(result, base)
+    path = output_dir / "scene_3d.png"
+    fig.savefig(path, dpi=dpi)
+    return [path]
+
+
 def summarize(result: SimulationResult) -> str:
     """Human-readable run summary."""
     a, err = result.radar_arrays, result.errors
@@ -268,6 +291,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="render one 3D scene per named chase launch site (CHASE_START_SITES) instead of the full pipeline")
     parser.add_argument("--examples", action="store_true",
                         help="render one 3D scene per example target trajectory (TARGET_TURN_EXAMPLES) instead of the full pipeline")
+    parser.add_argument("--salvo", action="store_true",
+                        help="render the two-target salvo scene (SALVO_CONFIG) instead of the full pipeline")
     parser.add_argument("--sweep", action="store_true",
                         help="also save pursuit_sweep.png comparing heading offsets")
     args = parser.parse_args(argv)
@@ -310,6 +335,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.examples:
         for p in save_target_examples(cfg, out, cfg.visualization.dpi):
+            print(f"saved {p}")
+        return 0
+
+    if args.salvo:
+        for p in save_salvo_scene(cfg, out, cfg.visualization.dpi):
             print(f"saved {p}")
         return 0
 

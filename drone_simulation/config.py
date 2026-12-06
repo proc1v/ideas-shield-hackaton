@@ -258,7 +258,62 @@ class SimulationConfig:
     visualization: VisualizationConfig = field(default_factory=VisualizationConfig)
 
 
+@dataclass(frozen=True)
+class SalvoConfig:
+    """Multi-target salvo scenario: targets paired with interceptors by index.
+
+    Phase A of the multi-target roadmap: each target runs its own radar +
+    Kalman chain (association by truth label — the Phase A simplification),
+    and interceptor ``i`` is flown against target ``i``.
+
+    Attributes:
+        targets: Target configurations ``(N,)``.
+        interceptors: Interceptor configurations ``(N,)``, paired by index
+            with ``targets``.
+    """
+
+    targets: tuple[TargetConfig, ...]
+    interceptors: tuple[InterceptorConfig, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.targets) != len(self.interceptors):
+            raise ValueError("targets and interceptors must be paired by index (same length)")
+        if len(self.targets) == 0:
+            raise ValueError("a salvo needs at least one target")
+
+
 DEFAULT_CONFIG = SimulationConfig()
+
+# Phase A multi-target salvo: two targets on parallel A-to-B transits
+# (150 km/h, dog-legs), each engaged by its own interceptor from a ground
+# site astern of its route, with staggered launch times. Targets are
+# paired with interceptors by index; each target runs its own radar +
+# Kalman chain (association by truth label - the Phase A simplification).
+SALVO_CONFIG = SalvoConfig(
+    targets=(
+        TargetConfig(
+            initial_position_m=(6000.0, 3000.0, 500.0),
+            velocity_mps=(-36.0, -21.0, 1.2),
+            turn_segments=((100.0, 0.0), (30.0, 2.0), (470.0, 0.0)),
+        ),
+        TargetConfig(
+            initial_position_m=(2000.0, 5500.0, 600.0),
+            velocity_mps=(-36.0, -21.0, 1.2),
+            turn_segments=((40.0, 0.0), (25.0, 2.0), (535.0, 0.0)),
+        ),
+    ),
+    interceptors=(
+        InterceptorConfig(
+            launch_position_m=(8158.0, 4258.0, 0.0),
+            heading_offset_deg=25.0,
+        ),
+        InterceptorConfig(
+            launch_position_m=(4295.0, 6754.0, 0.0),
+            heading_offset_deg=25.0,
+            launch_delay_s=40.0,
+        ),
+    ),
+)
 
 # Tail-chase scenario: the interceptor launches from a ground site astern
 # of the target (behind it, along its own direction of travel) with a
