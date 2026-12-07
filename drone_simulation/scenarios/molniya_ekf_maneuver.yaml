@@ -1,0 +1,53 @@
+# Canonical shared scenario: terminal_guidance closed-loop intercept (frame: NED).
+name: "molniya_ekf_maneuver"
+description: "Ground launch -> spherical EKF radar echelon -> 1 km optical handover -> PN vs maneuvering Molniya."
+frame: NED
+seed: 202
+
+time:
+  duration_s: 45.0
+  dt_s: 0.016666666666666666    # 60 FPS camera cadence
+
+targets:
+  - id: 1
+    initial_position_m: [550.0, -1800.0, -750.0]   # 750 m alt, crossing North at ~550 m
+    velocity_mps: [0.0, 50.0, 0.0]                 # 180 km/h East
+    wingspan_m: 2.2
+    length_m: 1.5
+    turn_segments:
+      - [10.0, 0.0]     # 0..10 s straight approach
+      - [8.0, 1.2]      # 10..18 s gentle left turn during echelon climb
+      - [10.0, -1.2]    # 18..28 s counter-turn before/during handover
+
+radar:
+  mode: spherical_ekf
+  position_m: [0.0, 0.0, 0.0]
+  update_rate_hz: 2.0
+  max_range_m: 10000.0
+  detection_probability: 0.9
+  noise: {range_m: 5.0, azimuth_deg: 0.3, elevation_deg: 0.3, radial_velocity_mps: 0.5}
+  bias: {range_m: 0.0, azimuth_deg: 0.0, elevation_deg: 0.0, radial_velocity_mps: 0.0}
+  ekf_mode: ekf
+  process_noise_psd: 1.5          # scenario override: aggressive maneuver tracking
+  initial_velocity_std_mps: 50.0
+  min_updates_to_emit: 2
+
+kalman:
+  mode: ekf
+  process_noise_psd: 1.5
+  initial_velocity_std_mps: 50.0
+
+interceptor:            # terminal_guidance-style (tailsitter closed-loop)
+  pos_ned: [0.0, 0.0, 0.0]
+  vel_ned: [0.0, 0.0, 0.0]
+  q_ned_from_copter: [1.0, 0.0, 0.0, 0.0]
+  thrust_norm: 0.0
+  cruise_speed_m_s: 102.0              # ~367 km/h
+
+hit_radius_m: 1.5
+handover_range_m: 1000.0
+start_phase: "STANDBY_RADAR"
+
+vision_env:
+  enable_clouds: true
+  noise_std: 2.0
