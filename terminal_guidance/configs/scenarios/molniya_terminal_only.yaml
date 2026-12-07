@@ -1,0 +1,33 @@
+name: "molniya_terminal_only"
+description: "Mid-air optical handover & terminal PN benchmark against 180 km/h Molniya at 850 m alt"
+seed: 42
+max_time_s: 15.0
+hit_radius_m: 1.2
+start_phase: "OPTICAL_HANDOVER"
+assigned_track_id: 1
+handover_range_m: 1000.0
+
+interceptor:
+  pos_ned: [0.0, 0.0, -850.0]
+  vel_ned: [118.0, -18.0, 0.0]
+  nose_dir_ned: [0.985, -0.174, 0.0]   # ~10 deg West handover cone
+  thrust_norm: 0.52
+  cruise_speed_m_s: 120.0              # ~432 km/h
+
+targets:
+  - id: 1
+    pos_ned: [760.0, -220.0, -850.0]   # ~791 m range, well inside 45.8 deg HFOV
+    vel_ned: [10.0, 42.0, 0.0]         # ~155 km/h crossing East-Northeast
+    wingspan_m: 2.2
+    length_m: 1.5
+
+radar:
+  max_range_m: 20000.0
+  update_hz: 4.0
+  sigma_pos_m: 10.0
+  sigma_alt_m: 8.0
+  sigma_vel_m_s: 1.8
+
+vision_env:
+  enable_clouds: true
+  noise_std: 2.0

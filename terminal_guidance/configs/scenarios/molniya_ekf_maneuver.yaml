@@ -1,0 +1,43 @@
+name: "molniya_ekf_maneuver"
+description: "Full ground launch -> spherical EKF radar echelon -> 1 km optical handover -> PN vs maneuvering Molniya"
+seed: 202
+max_time_s: 45.0
+hit_radius_m: 1.5
+start_phase: "STANDBY_RADAR"
+handover_range_m: 1000.0
+
+interceptor:
+  pos_ned: [0.0, 0.0, 0.0]
+  vel_ned: [0.0, 0.0, 0.0]
+  q_ned_from_copter: [1.0, 0.0, 0.0, 0.0]
+  thrust_norm: 0.0
+  cruise_speed_m_s: 102.0              # ~367 km/h
+
+targets:
+  - id: 1
+    pos_ned: [550.0, -1800.0, -750.0]  # 750 m alt, crossing North at ~550 m
+    vel_ned: [0.0, 50.0, 0.0]          # 180 km/h East
+    wingspan_m: 2.2
+    length_m: 1.5
+    turn_segments:
+      - [10.0, 0.0]                    # 0..10s straight approach
+      - [8.0, 1.2]                     # 10..18s gentle left turn during echelon climb
+      - [10.0, -1.2]                   # 18..28s counter-turn before/during handover
+
+radar:
+  mode: "spherical_ekf"
+  ekf_mode: "ekf"
+  max_range_m: 10000.0
+  update_hz: 2.0
+  detection_probability: 0.9
+  sigma_range_m: 5.0
+  sigma_az_deg: 0.3
+  sigma_el_deg: 0.3
+  sigma_rdot_mps: 0.5
+  process_noise_psd: 1.5
+  initial_velocity_std_mps: 50.0
+  min_updates_to_emit: 2
+
+vision_env:
+  enable_clouds: true
+  noise_std: 2.0

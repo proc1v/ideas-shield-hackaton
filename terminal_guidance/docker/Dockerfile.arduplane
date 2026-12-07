@@ -1,0 +1,15 @@
+FROM --platform=linux/amd64 ubuntu:24.04
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates curl && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://firmware.ardupilot.org/Plane/stable/sitl/arduplane -o /usr/local/bin/arduplane && \
+    chmod +x /usr/local/bin/arduplane
+
+WORKDIR /sitl
+COPY params/p1sun_quadplane_tailsitter.parm /sitl/p1sun_quadplane_tailsitter.parm
+
+EXPOSE 5760/tcp 14550/udp 9002/udp
+
+ENTRYPOINT ["/usr/local/bin/arduplane"]

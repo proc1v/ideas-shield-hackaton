@@ -1,0 +1,19 @@
+# InfiRay 640 Mini with 9.1 mm lens (nose-mounted)
+name: "InfiRay 640 Mini (9.1mm)"
+width: 640
+height: 512
+pixel_pitch_um: 12.0
+focal_length_mm: 9.1
+fps: 60
+
+# Derived intrinsics (fx = fy = 9.1 / 0.012 = 758.3333 px)
+fx: 758.3333333333334
+fy: 758.3333333333334
+cx: 320.0
+cy: 256.0
+hfov_deg: 45.75
+vfov_deg: 37.30
+
+# Camera-to-IMU latency & noise
+camera_latency_s: 0.0167
+pixel_noise_std: 0.25
