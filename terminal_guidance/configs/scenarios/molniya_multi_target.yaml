@@ -1,0 +1,37 @@
+name: "molniya_multi_target"
+description: "Multi-target radar allocation + gated optical lock on 2 simultaneous Molniya UAVs"
+seed: 303
+max_time_s: 45.0
+hit_radius_m: 1.2
+start_phase: "STANDBY_RADAR"
+handover_range_m: 1000.0
+
+interceptor:
+  pos_ned: [0.0, 0.0, 0.0]
+  vel_ned: [0.0, 0.0, 0.0]
+  q_ned_from_copter: [1.0, 0.0, 0.0, 0.0]
+  thrust_norm: 0.0
+  cruise_speed_m_s: 105.0              # ~378 km/h
+
+targets:
+  - id: 1
+    pos_ned: [500.0, -1400.0, -700.0]
+    vel_ned: [0.0, 48.0, 0.0]          # 173 km/h
+    wingspan_m: 2.2
+    length_m: 1.5
+  - id: 2
+    pos_ned: [620.0, -1350.0, -780.0]
+    vel_ned: [0.0, 52.0, 0.0]          # 187 km/h
+    wingspan_m: 2.2
+    length_m: 1.5
+
+radar:
+  max_range_m: 20000.0
+  update_hz: 4.0
+  sigma_pos_m: 12.0
+  sigma_alt_m: 10.0
+  sigma_vel_m_s: 2.0
+
+vision_env:
+  enable_clouds: true
+  noise_std: 2.0

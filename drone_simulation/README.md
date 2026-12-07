@@ -132,12 +132,32 @@ cfg = dataclasses.replace(DEFAULT_CONFIG,
 | `ellipse` | centre, `semi_major_m`, `semi_minor_m`, `yaw/pitch/roll_deg`, `start_deg`, `end_deg`, `num_points` |
 | `visualization` | `output_dir`, `show`, `dpi`, `scale_bar_m` (`None` = automatic) |
 
+## Shared scenario files (cross-stack)
+
+`scenario_io.py` defines the canonical, frame-annotated scenario schema
+shared with `terminal_guidance` (explicit `frame: ENU|NED`). The
+ready-made files in [`scenarios/`](scenarios/) — `default_tracking`,
+`slalom_chase`, and the five `molniya_*` intercept scenarios — fly the
+**same target trajectories in both packages**, and the repo-root
+conformance tests (`pytest tests/ -v` from the repository root) keep them
+locked together:
+
+```python
+import sys; sys.path.insert(0, "drone_simulation")
+from scenario_io import load_scenario
+
+cfg = load_scenario("drone_simulation/scenarios/slalom_chase.yaml").to_simulation_config()
+result = run(cfg)                        # identical target flight as terminal_guidance
+```
+
 ## Architecture
 
 ```
 drone_simulation/
 ├── main.py                  pipeline: run() → summarize() → save_plots()
 ├── config.py                all parameters (dataclasses)
+├── scenario_io.py           shared frame-annotated scenario schema + adapters
+├── scenarios/               canonical shared scenario YAMLs (both packages)
 ├── models/
 │   ├── state.py             TargetState, Trajectory, CV transition matrix F(dt)
 │   └── radar_measurement.py RadarMeasurement, RadarObservation (truth + noisy)

@@ -1,0 +1,40 @@
+# Canonical shared scenario: terminal_guidance closed-loop intercept (frame: NED).
+name: "molniya_fast_500"
+description: "High-speed ~475 km/h Eolka dash intercepting 200 km/h Molniya at 850 m alt."
+frame: NED
+seed: 202
+
+time:
+  duration_s: 45.0
+  dt_s: 0.016666666666666666
+
+targets:
+  - id: 1
+    initial_position_m: [450.0, -2200.0, -850.0]
+    velocity_mps: [0.0, 55.56, 0.0]                # 200 km/h max Molniya speed
+    wingspan_m: 2.2
+    length_m: 1.5
+
+radar:
+  mode: cartesian
+  update_rate_hz: 4.0
+  max_range_m: 20000.0
+  detection_probability: 0.9
+  sigma_pos_m: 12.0
+  sigma_alt_m: 10.0
+  sigma_vel_m_s: 2.0
+
+interceptor:            # terminal_guidance-style
+  pos_ned: [0.0, 0.0, 0.0]
+  vel_ned: [0.0, 0.0, 0.0]
+  q_ned_from_copter: [1.0, 0.0, 0.0, 0.0]
+  thrust_norm: 0.0
+  cruise_speed_m_s: 132.0              # ~475 km/h
+
+hit_radius_m: 1.2
+handover_range_m: 1000.0
+start_phase: "STANDBY_RADAR"
+
+vision_env:
+  enable_clouds: true
+  noise_std: 2.0

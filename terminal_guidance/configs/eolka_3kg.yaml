@@ -1,0 +1,29 @@
+# Eolka ("Йолка") 3 kg Kinetic Tailsitter Interceptor (ArduCopter controller)
+name: "Eolka-3kg"
+mass_kg: 3.0
+inertia_copter_diag: [0.035, 0.035, 0.012]  # kg*m^2 in Copter FRD (nose along -Z_c)
+
+# Propulsion & aerodynamics
+max_thrust_n: 115.0        # ~3.9:1 T/W at launch; supports 300-500 km/h dash
+cd0_s: 0.0072              # zero-lift drag area (m^2) -> max V ~ 168 m/s (605 km/h) at 800m
+cn_alpha_s: 0.16           # normal force slope * ref area (m^2/rad)
+k_induced: 0.15            # induced drag factor during high-G turns
+alpha_max_rad: 0.35        # ~20 deg aerodynamic AoA stall clamp
+s_ref_m2: 0.08             # reference cross-section area
+
+# Actuators & ArduCopter rate limits
+max_rate_rad_s: 6.0        # Copter body rate limit (rad/s)
+tau_rate_s: 0.035          # First-order body-rate actuator lag
+tau_thrust_s: 0.040        # First-order motor thrust lag
+
+# Sensor realism
+gyro_noise_std_rad_s: 0.003
+accel_noise_std_m_s2: 0.08
+attitude_noise_std_rad: 0.002
+
+# Guidance & control defaults
+pn_nav_gain: 4.0
+max_lat_accel_g: 6.5
+cruise_speed_m_s: 105.0    # ~378 km/h default
+kp_att: 4.5
+kp_roll: 3.0

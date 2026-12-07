@@ -1,0 +1,24 @@
+# ArduCopter parameters for Eolka 3kg kinetic tailsitter interceptor
+# Disables automatic angle throttle boost so SET_ATTITUDE_TARGET thrust maps cleanly
+ATC_ANGLE_BOOST 0
+ANGLE_MAX 8500
+FRAME_CLASS 1
+FRAME_TYPE 1
+
+# Aggressive acro/rate limits for tailsitter 90-deg transition & terminal PN
+ACRO_RP_RATE 360
+ACRO_Y_RATE 240
+ATC_RAT_RLL_P 0.14
+ATC_RAT_RLL_I 0.10
+ATC_RAT_RLL_D 0.004
+ATC_RAT_PIT_P 0.14
+ATC_RAT_PIT_I 0.10
+ATC_RAT_PIT_D 0.004
+ATC_RAT_YAW_P 0.20
+ATC_RAT_YAW_I 0.02
+
+# Allow GUIDED_NOGPS / GUIDED without RC failsafe during autonomous launch
+ARMING_CHECK 0
+FS_THR_ENABLE 0
+FS_GCS_ENABLE 0
+GUID_OPTIONS 0
