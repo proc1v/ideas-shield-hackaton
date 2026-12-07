@@ -163,12 +163,6 @@ class TrackHistory:
         return self.states[:, 3:]
 
 
-def _ekf_residual(z: FloatArray, z_pred: FloatArray) -> FloatArray:
-    y = z - z_pred
-    y[1] = wrap_angle_rad_pi(y[1])
-    return y
-
-
 class RadarTracker:
     """Runs a :class:`KalmanFilter` over a sequence of radar observations.
 
@@ -201,26 +195,66 @@ class RadarTracker:
         J = spherical_to_enu_jacobian(r, np.radians(az_deg), np.radians(el_deg))
         return pos, J @ np.diag(self._sph_var) @ J.T
 
-    def _initialise(self, meas: FloatArray) -> KalmanFilter:
+    def initialise(self, meas: FloatArray) -> KalmanFilter:
+        """Initialise a track from the first detection.
+
+        Converted position with its measurement covariance. The velocity
+        starts at the measured radial velocity along the line of sight
+        (tangential component unknown -> zero) with a large variance, so
+        the very next gated update already sees a sane rdot prediction.
+        """
         pos, R_pos = self.converted_measurement(meas[0], meas[1], meas[2])
+        los = pos - self.radar_position
+        los_hat = los / max(np.linalg.norm(los), 1e-9)
+        v_init = meas[3] * los_hat  # radial component only (meas[3] = rdot, positive receding)
         P0 = np.zeros((STATE_DIM, STATE_DIM))
         P0[:3, :3] = R_pos + 1e-6 * np.eye(3)
         P0[3:, 3:] = self.config.initial_velocity_std_mps**2 * np.eye(3)
-        return KalmanFilter(np.concatenate([pos, np.zeros(3)]), P0, self.config.process_noise_psd)
+        return KalmanFilter(np.concatenate([pos, v_init]), P0, self.config.process_noise_psd)
 
-    def _update(self, kf: KalmanFilter, meas: FloatArray) -> float:
-        """Apply one detection; return the NIS."""
+    def innovation(self, kf: KalmanFilter, meas: FloatArray) -> tuple[FloatArray, FloatArray]:
+        """Innovation ``y`` and covariance ``S`` for a candidate measurement.
+
+        Computes the predicted measurement (and its Jacobian in EKF mode)
+        **without changing the filter** — the building block for gating
+        and data association.
+        """
         r, az_deg, el_deg, rdot = meas
         if self.config.mode == "converted":
             z, R = self.converted_measurement(r, az_deg, el_deg)
             H = np.hstack([np.eye(3), np.zeros((3, 3))])
-            y, S = kf.update(z, H, R)
+            y = z - H @ kf.x
+            S = H @ kf.P @ H.T + R
+            return y, S
+        z = np.array([r, np.radians(az_deg), np.radians(el_deg), rdot])
+        H = radar_measurement_jacobian(kf.x, self.radar_position)
+        R = np.diag([*self._sph_var, self._rdot_var])
+        z_pred = radar_measurement_function(kf.x, self.radar_position)
+        y = z - z_pred
+        y[1] = wrap_angle_rad_pi(y[1])
+        S = H @ kf.P @ H.T + R
+        return y, S
+
+    def update(self, kf: KalmanFilter, meas: FloatArray) -> float:
+        """Apply one measurement update (Joseph form); return the NIS."""
+        r, az_deg, el_deg, rdot = meas
+        if self.config.mode == "converted":
+            z, R = self.converted_measurement(r, az_deg, el_deg)
+            H = np.hstack([np.eye(3), np.zeros((3, 3))])
+            y = z - H @ kf.x
         else:
             z = np.array([r, np.radians(az_deg), np.radians(el_deg), rdot])
             H = radar_measurement_jacobian(kf.x, self.radar_position)
             R = np.diag([*self._sph_var, self._rdot_var])
             z_pred = radar_measurement_function(kf.x, self.radar_position)
-            y, S = kf.update(z, H, R, predicted_measurement=z_pred, residual_fn=_ekf_residual)
+            y = z - z_pred
+            y[1] = wrap_angle_rad_pi(y[1])
+        S = H @ kf.P @ H.T + R
+        K = np.linalg.solve(S.T, (kf.P @ H.T).T).T  # P Hᵀ S⁻¹
+        kf.x = kf.x + K @ y
+        I_KH = np.eye(STATE_DIM) - K @ H
+        kf.P = I_KH @ kf.P @ I_KH.T + K @ R @ K.T
+        kf.P = 0.5 * (kf.P + kf.P.T)
         return float(y @ np.linalg.solve(S, y))
 
     def run(self, observations: list[RadarObservation]) -> TrackHistory:
@@ -237,12 +271,12 @@ class RadarTracker:
             if kf is None:
                 if not obs.detected:
                     continue
-                kf = self._initialise(obs.measured.as_array())  # type: ignore[union-attr]
+                kf = self.initialise(obs.measured.as_array())  # type: ignore[union-arg...
                 did_update, nis_k = True, np.nan
             else:
                 kf.predict(t - t_prev)
                 if obs.detected:
-                    nis_k = self._update(kf, obs.measured.as_array())  # type: ignore[union-attr]
+                    nis_k = self.update(kf, obs.measured.as_array())  # type: ignore[union-attr]
                     did_update = True
                 else:
                     did_update, nis_k = False, np.nan

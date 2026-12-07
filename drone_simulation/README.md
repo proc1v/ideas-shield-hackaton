@@ -26,7 +26,39 @@ python drone_simulation/main.py --no-show --offset 35 --sweep   # curved pursuit
 python drone_simulation/main.py --no-show --chase --sweep       # tail-chase scenario
 python drone_simulation/main.py --no-show --sites               # one scene per chase launch site
 python drone_simulation/main.py --no-show --examples            # one scene per target trajectory example
+python drone_simulation/main.py --no-show --salvo               # two-target salvo scene
+python drone_simulation/main.py --no-show --multi               # Phase B multi-tracker on crossing transits
+python drone_simulation/main.py --no-show --closed-loop         # Phase C closed-loop salvo
 ```
+
+A **two-target salvo** (Phase A of the multi-target roadmap) ships as
+`SALVO_CONFIG` (CLI: `--salvo`): two targets on parallel 150 km/h A-to-B
+transits with dog-legs, each engaged by its own interceptor from a ground
+site astern of its route, with staggered launches — all guided by the
+radar + Kalman track (realistic mode). Each target runs its own radar +
+KF chain; data association is bypassed by truth labels (the Phase A
+simplification).
+
+**Phase B** removes that simplification: `RadarSimulator.simulate_multi`
+merges all targets' detections into one unlabelled stream, and
+`estimation/multi_tracker.py::MultiTracker` maintains any number of tracks
+over it — gated Mahalanobis association with global-nearest-neighbour
+pairing, new-track creation from unassigned detections, and deletion after
+`max_missed_scans` consecutive unmatched scans. Truth labels ride along
+for evaluation only (per-target RMSE, swap counts). Run it on the
+crossing-transits scenario (`CROSSING_TRANSITS`, CLI: `--multi`): two
+150 km/h transits through the same point at the same time (~t = 124 s) —
+2 tracks held, **0 swaps**, per-target RMSE ~8–12 m.
+
+**Phase C** closes the loop: `simulation/salvo.py::run_closed_loop_salvo`
+(CLI: `--closed-loop`, config: `CLOSED_LOOP_SALVO_CONFIG`) assigns each
+interceptor to the target its site reaches fastest, guides it with the
+target's radar + Kalman track, and — on a hit — kills the target: its
+detections stop at the kill time and its track ends. The kill times are
+iterated to a fixed point (typically 2 iterations) so the final chains,
+tracks, and flights are mutually consistent. On the salvo scenario:
+both targets killed (misses 4.2 m and 12.6 m track-guided), assignment
+computed at t = 2.5 s.
 
 Figures are written to `drone_simulation/output/` by default:
 
@@ -51,7 +83,7 @@ result = run(DEFAULT_CONFIG)          # truth, observations, track, errors, inte
 
 ```bash
 cd drone_simulation
-python -m pytest            # 119 tests, under 3 s
+python -m pytest            # 136 tests, under 9 s
 ```
 
 | Test file | Covers |

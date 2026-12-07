@@ -23,7 +23,7 @@ Use :func:`dataclasses.replace` to override single fields.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 Vector3 = tuple[float, float, float]
@@ -258,7 +258,62 @@ class SimulationConfig:
     visualization: VisualizationConfig = field(default_factory=VisualizationConfig)
 
 
+@dataclass(frozen=True)
+class SalvoConfig:
+    """Multi-target salvo scenario: targets paired with interceptors by index.
+
+    Phase A of the multi-target roadmap: each target runs its own radar +
+    Kalman chain (association by truth label — the Phase A simplification),
+    and interceptor ``i`` is flown against target ``i``.
+
+    Attributes:
+        targets: Target configurations ``(N,)``.
+        interceptors: Interceptor configurations ``(N,)``, paired by index
+            with ``targets``.
+    """
+
+    targets: tuple[TargetConfig, ...]
+    interceptors: tuple[InterceptorConfig, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.targets) != len(self.interceptors):
+            raise ValueError("targets and interceptors must be paired by index (same length)")
+        if len(self.targets) == 0:
+            raise ValueError("a salvo needs at least one target")
+
+
 DEFAULT_CONFIG = SimulationConfig()
+
+# Phase A multi-target salvo: two targets on parallel A-to-B transits
+# (150 km/h, dog-legs), each engaged by its own interceptor from a ground
+# site astern of its route, with staggered launch times. Targets are
+# paired with interceptors by index; each target runs its own radar +
+# Kalman chain (association by truth label - the Phase A simplification).
+SALVO_CONFIG = SalvoConfig(
+    targets=(
+        TargetConfig(
+            initial_position_m=(6000.0, 3000.0, 500.0),
+            velocity_mps=(-36.0, -21.0, 1.2),
+            turn_segments=((100.0, 0.0), (30.0, 2.0), (470.0, 0.0)),
+        ),
+        TargetConfig(
+            initial_position_m=(2000.0, 5500.0, 600.0),
+            velocity_mps=(-36.0, -21.0, 1.2),
+            turn_segments=((40.0, 0.0), (20.0, 1.5), (540.0, 0.0)),
+        ),
+    ),
+    interceptors=(
+        InterceptorConfig(
+            launch_position_m=(8158.0, 4258.0, 0.0),
+            heading_offset_deg=25.0,
+        ),
+        InterceptorConfig(
+            launch_position_m=(4295.0, 6754.0, 0.0),
+            heading_offset_deg=25.0,
+            launch_delay_s=40.0,
+        ),
+    ),
+)
 
 # Tail-chase scenario: the interceptor launches from a ground site astern
 # of the target (behind it, along its own direction of travel) with a
@@ -296,3 +351,50 @@ TARGET_TURN_EXAMPLES: dict[str, float] = {
     "turn_6": 6.0,
     "turn_9": 9.0,
 }
+
+# Phase B crossing-target scenario (--multi): two transits at constant
+# altitude that pass through the same point at the same time (~t = 124 s)
+# - the canonical track-swap stress test for the multi-tracker.
+CROSSING_TRANSITS: tuple[TargetConfig, ...] = (
+    TargetConfig(initial_position_m=(6000.0, 3000.0, 500.0), velocity_mps=(-36.0, -21.0, 0.0)),
+    TargetConfig(initial_position_m=(-2191.0, 3492.0, 500.0), velocity_mps=(30.0, -25.0, 0.0)),
+)
+CROSSING_DURATION_S: float = 240.0
+
+
+@dataclass(frozen=True)
+class ClosedLoopSalvoConfig:
+    """Phase C closed-loop salvo: assignment, track guidance, kills end tracks.
+
+    Attributes:
+        targets: Target configurations, paired by index with interceptors.
+        interceptors: Interceptor configurations ``(N,)``.
+        guidance_source: ``"track"`` (default) guides each interceptor with
+            its target's radar + Kalman track; ``"truth"`` uses the exact
+            ground truth. The engagement is always scored against truth.
+        decision_time_s: Time at which the assignment is computed from the
+            tracks (before any kill can occur).
+        max_iterations: Cap on the kill-time fixed-point iterations.
+    """
+
+    targets: tuple[TargetConfig, ...]
+    interceptors: tuple[InterceptorConfig, ...]
+    guidance_source: Literal["truth", "track"] = "track"
+    decision_time_s: float = 2.5
+    max_iterations: int = 5
+
+    def __post_init__(self) -> None:
+        if len(self.targets) != len(self.interceptors):
+            raise ValueError("targets and interceptors must be paired by index (same length)")
+        if len(self.targets) == 0:
+            raise ValueError("a salvo needs at least one target")
+        if self.guidance_source not in ("truth", "track"):
+            raise ValueError(f"unknown guidance_source {self.guidance_source!r}")
+
+
+CLOSED_LOOP_SALVO_CONFIG = ClosedLoopSalvoConfig(
+    targets=SALVO_CONFIG.targets,
+    interceptors=tuple(
+        replace(ic, guidance_source="track") for ic in SALVO_CONFIG.interceptors
+    ),
+)
