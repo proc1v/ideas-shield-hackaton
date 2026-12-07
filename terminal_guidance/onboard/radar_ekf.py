@@ -217,6 +217,13 @@ class SphericalKalmanFilter:
         )
         self.x = np.zeros(6, dtype=np.float64)
         self.x[:3] = pos_enu
+        # Velocity starts at the measured radial velocity along the line of
+        # sight (tangential component unknown -> zero), matching
+        # drone_simulation's RadarTracker.initialise: the very next gated
+        # update already sees a sane rdot prediction.
+        los = pos_enu - self.radar_pos_enu
+        los_hat = los / max(float(np.linalg.norm(los)), 1e-9)
+        self.x[3:] = float(meas.r_dot_mps) * los_hat
         self.P = np.zeros((6, 6), dtype=np.float64)
         self.P[:3, :3] = self._spherical_pos_cov(meas.r_m, meas.az_deg, meas.el_deg) + (
             1e-6 * np.eye(3, dtype=np.float64)
